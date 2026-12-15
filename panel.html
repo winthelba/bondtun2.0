@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bondtun 控制面板</title>
+<style>
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --line: #e3e6ea; --text: #1f2430;
+  --muted: #6b7280; --primary: #2563eb; --primary-h: #1d4ed8;
+  --ok: #16a34a; --bad: #dc2626; --warn: #d97706;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+a { color: var(--primary); text-decoration: none; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+.topbar { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.topbar .sp { flex: 1; }
+.tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; padding: 4px; }
+.tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 8px;
+  cursor: pointer; font: inherit; color: var(--muted); }
+.tabs button.on { background: var(--primary); color: #fff; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 18px; margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line);
+  vertical-align: top; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+tr:hover td { background: #f8fafc; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+.pill.ok { background: #dcfce7; color: var(--ok); }
+.pill.bad { background: #fee2e2; color: var(--bad); }
+.pill.warn { background: #fef3c7; color: var(--warn); }
+.btn { border: 1px solid var(--line); background: #fff; color: var(--text);
+  padding: 6px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-h); }
+.btn.danger { color: var(--bad); }
+.btn.sm { padding: 3px 10px; font-size: 12px; }
+.form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 14px; margin: 12px 0; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.form input, .form select, .form textarea {
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+  font: inherit; background: #fff; color: var(--text); width: 100%; }
+.form .wide { grid-column: span 2; }
+.form .full { grid-column: 1 / -1; }
+.actions { display: flex; gap: 8px; margin-top: 4px; }
+.muted { color: var(--muted); }
+.right { text-align: right; }
+#login { max-width: 380px; margin: 12vh auto; }
+.err { color: var(--bad); min-height: 20px; margin-top: 8px; }
+.note { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+  padding: 10px 12px; margin: 10px 0; color: #1e40af; font-size: 13px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 6px 0; }
+.checks label { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text); }
+.tokenbox { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;
+  padding: 10px 12px; margin: 10px 0; font-family: Consolas, monospace; word-break: break-all; }
+.capsbox { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 14px; margin: 12px 0; }
+.capsbox .caphead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.bwrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.bwname { flex: 1; }
+.bwrow input { width: 92px; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 8px; font: inherit; background: #fff; color: var(--text); }
+.logview { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 12px;
+  max-height: 520px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+  font: 12px/1.65 Consolas, "Courier New", monospace; margin: 10px 0 0; }
+.logview .lv-error { color: #fca5a5; }
+.logview .lv-warn { color: #fcd34d; }
+.logview .lv-info { color: #a7f3d0; }
+@media (max-width: 860px) { .form { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="login" class="card">
+  <h1>Bondtun 2.0 控制面板</h1>
+  <p class="muted">请输入管理员密码</p>
+  <div class="form" style="grid-template-columns:1fr">
+    <label>密码<input id="pw" type="password" autocomplete="current-password"></label>
+  </div>
+  <div class="actions"><button class="btn primary" onclick="login()">登录</button></div>
+  <div class="err" id="login-err"></div>
+</div>
+
+<div id="app" style="display:none">
+  <div class="topbar">
+    <h1>Bondtun 2.0 控制面板</h1>
+    <div class="tabs" id="tabs">
+      <button data-v="relays" class="on">服务器</button>
+      <button data-v="clients">客户端</button>
+      <button data-v="tasks">任务/配对</button>
+      <button data-v="sched">调度看板</button>
+      <button data-v="logs">日志</button>
+      <button data-v="settings">设置</button>
+    </div>
+    <div class="sp"></div>
+    <button class="btn" onclick="logout()">退出</button>
+  </div>
+
+  <!-- 服务器 -->
+  <div class="card" id="view-relays">
+    <h2>服务器（中转）与链路画像</h2>
+    <div class="note">同机房同一线路的服务器请填<b>相同的同线分组</b>——它们共享同一个带宽瓶颈，调度会按一个池计算，不重复叠加带宽。</div>
+    <div class="actions"><button class="btn primary" onclick="relayForm(null)">+ 新增服务器</button></div>
+    <div id="relay-edit"></div>
+
+    <div class="capsbox">
+      <div class="caphead">
+        <b>服务器带宽上限</b>
+        <span class="muted">每台服务器实际可用的带宽上限（Mbps）。调度按「同线分组内取最大值 × 0.8」作为瓶颈池预算，直接决定各任务分到的配额。修改后点「应用上限」即时生效，已建立的连接不中断。</span>
+      </div>
+      <div id="bw-cap-rows"></div>
+      <div class="actions">
+        <button class="btn primary" onclick="applyBandwidthCaps()">应用上限并重算</button>
+        <span id="bw-cap-msg" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="capsbox">
+      <div class="caphead">
+        <b>程序下发（服务器端 bondtun-relay）</b>
+        <span class="muted" id="relay-release-note"></span>
+      </div>
+      <div class="note" style="margin:6px 0">系统会自动 SSH 探测每台服务器的系统与 CPU 架构，并匹配面板内置的最新程序包；无需选择版本或架构。不支持的平台会逐台报错，不影响其它服务器。</div>
+      <div class="actions">
+        <button class="btn primary" onclick="deployRelays(false)">下发到选中</button>
+        <button class="btn" onclick="deployRelays(true)">下发到全部服务器</button>
+        <span id="relay-deploy-msg" class="muted"></span>
+      </div>
+      <table style="margin-top:8px"><thead><tr>
+        <th>选</th><th>服务器</th><th>已装版本</th><th>最后下发</th><th>状态</th><th></th>
+      </tr></thead><tbody id="relay-deploy-rows"></tbody></table>
+      <div id="relay-deploy-edit"></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">SSH 应用「下发设置」保存，密码以 0600 权限存于面板数据文件；下发只替换程序并重启服务，不改 /etc/default/bondtun-relay 中的端口/识别码。失败会自动回滚旧版。</div>
+    </div>
+
+    <table><thead><tr>
+      <th>ID</th><th>名称</th><th>拨号地址</th><th>入口端口</th><th>传输</th>
+      <th>机房</th><th>运营商</th><th>同线分组</th><th>带宽上限</th><th>BGP</th><th>状态</th><th></th>
+    </tr></thead><tbody id="relay-rows"></tbody></table>
+  </div>
+
+  <!-- 客户端 -->
+  <div class="card" id="view-clients" style="display:none">
+    <h2>客户端（路由器 agent）</h2>
+    <div class="note"><b>设备令牌</b>是客户端连接面板的唯一凭据。新建后会显示在下方，之后也可随时在列表中点「查看令牌」重新查看；请妥善保管，泄露可在面板删除客户端使其失效。在线状态由心跳维护。</div>
+    <div class="form" style="grid-template-columns:220px auto">
+      <label>名称<input id="client-name" placeholder="如 A端-r66s"></label>
+      <div class="actions" style="align-self:end"><button class="btn primary" onclick="clientCreate()">+ 新建客户端</button></div>
+    </div>
+    <div id="client-token"></div>
+    <table><thead><tr>
+      <th>ID</th><th>名称</th><th>设备令牌</th><th>状态</th><th>最后心跳</th><th>agent 版本</th><th>出口IP</th><th>任务状态</th><th></th>
+    </tr></thead><tbody id="client-rows"></tbody></table>
+
+    <div class="capsbox">
+      <div class="caphead">
+        <b>程序下发（客户端 bondtun-agent）</b>
+        <span class="muted" id="agent-release-note"></span>
+      </div>
+      <div class="note" style="margin:6px 0">系统会自动经 SOCKS SSH 探测每台路由器的系统与 CPU 架构，并匹配面板内置的最新程序包；无需选择版本或架构。不支持的平台会逐台报错，不影响其它客户端。</div>
+      <div class="actions">
+        <button class="btn primary" onclick="deployClients(false)">下发到选中</button>
+        <button class="btn" onclick="deployClients(true)">下发到全部客户端</button>
+        <span id="client-deploy-msg" class="muted"></span>
+      </div>
+      <table style="margin-top:8px"><thead><tr>
+        <th>选</th><th>客户端</th><th>心跳版本</th><th>已下发版本</th><th>最后下发</th><th>状态</th><th></th>
+      </tr></thead><tbody id="client-deploy-rows"></tbody></table>
+      <div id="client-deploy-edit"></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">经「下发设置」里的 SOCKS 代理 SSH 到路由器，只替换 /usr/bin/bondtun-agent 并重启 procd 服务，保留 /etc/config/bondtun_agent 中的面板地址与设备令牌；失败自动回滚旧版。</div>
+    </div>
+  </div>
+
+  <!-- 任务 -->
+  <div class="card" id="view-tasks" style="display:none">
+    <h2>任务 / 配对（端口 ↔ 端口 一一对应）</h2>
+    <div class="actions"><button class="btn primary" onclick="taskForm(null)">+ 新建配对任务</button></div>
+    <div id="task-edit"></div>
+    <table><thead><tr>
+      <th>ID</th><th>名称</th><th>配对号</th><th>A 端:端口</th><th>B 端:端口</th>
+      <th>中转</th><th>限速Mbps</th><th>状态</th><th></th>
+    </tr></thead><tbody id="task-rows"></tbody></table>
+  </div>
+
+  <!-- 调度 -->
+  <div class="card" id="view-sched" style="display:none">
+    <h2>调度看板（需求感知 + 并发配额）</h2>
+    <div class="note">份额 = 池带宽×0.8 ÷ 经过该池的任务数；低速任务用不完的配额会自动让给同池其它任务。权重按最终分到的带宽比例计算。</div>
+    <div class="actions"><button class="btn" onclick="recompute()">重新计算</button></div>
+    <table><thead><tr>
+      <th>任务</th><th>总限速</th><th>路径</th><th>池</th><th>池预算Mbps</th>
+      <th>份额Mbps</th><th>分到Mbps</th><th>权重</th><th>路径限速</th>
+    </tr></thead><tbody id="sched-rows"></tbody></table>
+  </div>
+
+  <!-- 日志 -->
+  <div class="card" id="view-logs" style="display:none">
+    <h2>运行日志（服务器 / 客户端）</h2>
+    <div class="note">relay 与 agent 每 10 秒把本地日志同步一份到面板，面板保留最近 14 天；高频重复日志会合并显示为 <b>×N</b>。日志上有令牌/密码字段会自动打码。</div>
+    <div class="form" style="grid-template-columns:repeat(5, 1fr)">
+      <label>来源
+        <select id="log-source" onchange="renderLogTargets()">
+          <option value="">全部</option><option value="relay">服务器</option><option value="client">客户端</option>
+        </select>
+      </label>
+      <label>目标<select id="log-target"><option value="">全部</option></select></label>
+      <label>级别
+        <select id="log-level">
+          <option value="">全部</option><option value="info">info</option>
+          <option value="warn">warn</option><option value="error">error</option>
+        </select>
+      </label>
+      <label>关键字<input id="log-q" placeholder="如 heartbeat / drop" onkeydown="if(event.key==='Enter')loadLogs()"></label>
+      <label>条数
+        <select id="log-limit">
+          <option value="200">200</option><option value="500">500</option>
+          <option value="1000">1000</option><option value="2000">2000</option>
+        </select>
+      </label>
+    </div>
+    <div class="actions">
+      <button class="btn primary" onclick="loadLogs()">查询日志</button>
+      <button class="btn" onclick="exportLogs()">导出当前结果</button>
+      <label class="muted" style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="log-auto" checked onchange="toggleLogAuto()">每 5 秒自动刷新
+      </label>
+      <span id="log-status" class="muted"></span>
+    </div>
+    <pre class="logview" id="log-lines">点击「查询日志」加载。</pre>
+  </div>
+
+  <!-- 设置 -->
+  <div class="card" id="view-settings" style="display:none">
+    <h2>设置</h2>
+    <div class="note">修改管理员密码后，所有登录会话立即失效，需要用新密码重新登录。密码至少 6 位。</div>
+    <div class="form" style="grid-template-columns:repeat(2, 1fr); max-width:560px">
+      <label>原密码<input id="pw-old" type="password" autocomplete="current-password"></label>
+      <label></label>
+      <label>新密码<input id="pw-new" type="password" autocomplete="new-password"></label>
+      <label>确认新密码<input id="pw-new2" type="password" autocomplete="new-password"></label>
+    </div>
+    <div class="actions"><button class="btn primary" onclick="changePassword()">修改密码</button>
+      <span id="pw-msg" class="muted"></span></div>
+  </div>
+</div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem("bt_token") || "";
+
+async function api(method, path, body) {
+  const opt = { method, headers: {} };
+  if (token) opt.headers["Authorization"] = "Bearer " + token;
+  if (body !== undefined) {
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opt);
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ---------- 登录 ----------
+async function login() {
+  try {
+    const r = await api("POST", "/api/login", { password: $("pw").value });
+    token = r.token;
+    localStorage.setItem("bt_token", token);
+    await boot();
+  } catch (e) { $("login-err").textContent = e.message; }
+}
+function logout() {
+  token = ""; localStorage.removeItem("bt_token");
+  $("app").style.display = "none"; $("login").style.display = "block";
+}
+
+async function changePassword() {
+  const oldPw = $("pw-old").value, newPw = $("pw-new").value, newPw2 = $("pw-new2").value;
+  const msg = $("pw-msg");
+  msg.style.color = "";
+  if (!oldPw || !newPw) { msg.style.color = "#b91c1c"; msg.textContent = "请填写原密码和新密码"; return; }
+  if (newPw !== newPw2) { msg.style.color = "#b91c1c"; msg.textContent = "两次输入的新密码不一致"; return; }
+  if (newPw.length < 6) { msg.style.color = "#b91c1c"; msg.textContent = "新密码至少 6 位"; return; }
+  try {
+    await api("POST", "/api/change-password", { old_password: oldPw, new_password: newPw });
+    $("pw-old").value = ""; $("pw-new").value = ""; $("pw-new2").value = "";
+    // 旧会话已失效，回到登录页用新密码登录
+    token = ""; localStorage.removeItem("bt_token");
+    $("app").style.display = "none"; $("login").style.display = "block";
+    $("login-err").style.color = "#0f6e56";
+    $("login-err").textContent = "密码已修改，请用新密码重新登录";
+  } catch (e) { msg.style.color = "#b91c1c"; msg.textContent = e.message; }
+}
+
+// ---------- 标签页 ----------
+document.querySelectorAll("#tabs button").forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll("#tabs button").forEach((x) => x.classList.remove("on"));
+    b.classList.add("on");
+    ["relays", "clients", "tasks", "sched", "logs", "settings"].forEach((v) => {
+      $("view-" + v).style.display = v === b.dataset.v ? "block" : "none";
+    });
+    if (b.dataset.v === "logs") {
+      renderLogTargets(); loadLogs(); toggleLogAuto();
+    } else {
+      stopLogAuto();
+    }
+  };
+});
+
+// ---------- 服务器 ----------
+let relays = [], clients = [], tasks = [], releases = [];
+
+function relayForm(r) {
+  const v = r || { id: "", name: "", host: "", entry_port: "", bind_port: 22588,
+    access_id: "liang", transport: "udp", isp: "", datacenter: "", line_group: "",
+    bandwidth_mbps: 100, is_bgp: false, notes: "", enabled: true };
+  $("relay-edit").innerHTML = `
+  <div class="form">
+    <label>ID（英文，留空自动生成）<input id="rf-id" value="${esc(v.id)}"></label>
+    <label>名称<input id="rf-name" value="${esc(v.name)}"></label>
+    <label>拨号地址 host<input id="rf-host" value="${esc(v.host)}"></label>
+    <label>入口端口（公网映射端口）<input id="rf-entry" type="number" value="${esc(v.entry_port)}"></label>
+    <label>内部监听端口<input id="rf-bind" type="number" value="${esc(v.bind_port)}"></label>
+    <label>传输
+      <select id="rf-transport">
+        <option value="udp" ${v.transport === "udp" ? "selected" : ""}>udp</option>
+        <option value="tcp" ${v.transport === "tcp" ? "selected" : ""}>tcp</option>
+      </select></label>
+    <label>准入识别码<input id="rf-access" value="${esc(v.access_id)}"></label>
+    <label>带宽 Mbps<input id="rf-bw" type="number" step="0.1" value="${esc(v.bandwidth_mbps)}"></label>
+    <label>机房<input id="rf-dc" value="${esc(v.datacenter)}"></label>
+    <label>运营商<input id="rf-isp" value="${esc(v.isp)}"></label>
+    <label>同线分组（同物理链路填同值）<input id="rf-line" value="${esc(v.line_group)}"></label>
+    <label>是否 BGP
+      <select id="rf-bgp"><option value="false" ${!v.is_bgp ? "selected" : ""}>否</option>
+      <option value="true" ${v.is_bgp ? "selected" : ""}>是</option></select></label>
+    <label>启用
+      <select id="rf-enabled"><option value="true" ${v.enabled ? "selected" : ""}>启用</option>
+      <option value="false" ${!v.enabled ? "selected" : ""}>停用</option></select></label>
+    <label class="wide">备注<input id="rf-notes" value="${esc(v.notes)}"></label>
+    <div class="actions full">
+      <button class="btn primary" onclick="relaySave()">保存</button>
+      <button class="btn" onclick="$('relay-edit').innerHTML=''">取消</button>
+    </div>
+  </div>`;
+}
+
+async function relaySave() {
+  const body = {
+    id: $("rf-id").value.trim(), name: $("rf-name").value.trim(),
+    host: $("rf-host").value.trim(), entry_port: +$("rf-entry").value,
+    bind_port: +$("rf-bind").value, transport: $("rf-transport").value,
+    access_id: $("rf-access").value.trim(), bandwidth_mbps: +$("rf-bw").value,
+    datacenter: $("rf-dc").value.trim(), isp: $("rf-isp").value.trim(),
+    line_group: $("rf-line").value.trim(), is_bgp: $("rf-bgp").value === "true",
+    enabled: $("rf-enabled").value === "true", notes: $("rf-notes").value.trim(),
+  };
+  try {
+    if (body.id) await api("PUT", "/api/relays/" + encodeURIComponent(body.id), body);
+    else await api("POST", "/api/relays", body);
+    $("relay-edit").innerHTML = "";
+    await loadAll();
+  } catch (e) { alert("保存失败：" + e.message); }
+}
+
+async function relayDel(id) {
+  if (!confirm("删除服务器 " + id + " ？")) return;
+  try { await api("DELETE", "/api/relays/" + encodeURIComponent(id)); await loadAll(); }
+  catch (e) { alert(e.message); }
+}
+
+function renderRelays() {
+  $("relay-rows").innerHTML = relays.map((r) => `<tr>
+    <td>${esc(r.id)}</td><td>${esc(r.name)}</td><td>${esc(r.host)}</td>
+    <td>${esc(r.entry_port)}</td><td>${esc(r.transport)}</td><td>${esc(r.datacenter)}</td>
+    <td>${esc(r.isp)}</td><td>${esc(r.line_group) || '<span class="muted">独立</span>'}</td>
+    <td>${esc(r.bandwidth_mbps)}</td><td>${r.is_bgp ? "是" : "否"}</td>
+    <td>${r.enabled ? '<span class="pill ok">启用</span>' : '<span class="pill warn">停用</span>'}</td>
+    <td><button class="btn sm" onclick='relayForm(${JSON.stringify(r).replace(/'/g, "&#39;")})'>编辑</button>
+        <button class="btn sm danger" onclick="relayDel('${esc(r.id)}')">删除</button></td>
+  </tr>`).join("");
+  renderBandwidthCaps();
+  renderRelayDeploy();
+}
+
+// ---------- 内置程序包与下发 ----------
+function renderReleases() {
+  const platforms = (kind) => releases.filter((r) => r.kind === kind)
+    .map((r) => r.version + " · " + r.os + "/" + r.arch).join("，") || "—";
+  if ($("relay-release-note")) $("relay-release-note").textContent =
+    "内置最新服务器端：" + platforms("relay") + "（自动按目标匹配）。";
+  if ($("agent-release-note")) $("agent-release-note").textContent =
+    "内置最新客户端：" + platforms("agent") + "（自动按目标匹配）。";
+}
+
+function deployBadge(v) {
+  return v ? '<span class="pill ok">' + esc(v) + '</span>' : '<span class="muted">未下发</span>';
+}
+
+function renderRelayDeploy() {
+  const box = $("relay-deploy-rows");
+  if (!box) return;
+  box.innerHTML = relays.map((r) => `<tr>
+    <td><input type="checkbox" class="rd-sel" value="${esc(r.id)}"></td>
+    <td>${esc(r.name || r.id)}<div class="muted">${esc(r.host)}</div></td>
+    <td>${deployBadge(r.deployed_version)}</td>
+    <td>${fmtTime(r.last_deploy)}</td>
+    <td>${r.deploy_error ? '<span class="pill bad" title="' + esc(r.deploy_error) + '">失败</span>' : '<span class="pill ok">正常</span>'}</td>
+    <td><button class="btn sm" onclick="relayDeployForm('${esc(r.id)}')">下发设置</button></td>
+  </tr>`).join("") || '<tr><td colspan="6" class="muted">暂无服务器</td></tr>';
+}
+
+function relayDeployForm(id) {
+  const r = relays.find((x) => x.id === id);
+  if (!r) return;
+  $("relay-deploy-edit").innerHTML = `
+  <div class="form" style="grid-template-columns:repeat(3,1fr);margin-top:10px">
+    <label>SSH 地址<input id="rds-host" value="${esc(r.ssh_host || r.host)}"></label>
+    <label>SSH 端口<input id="rds-port" type="number" value="${esc(r.ssh_port || 22)}"></label>
+    <label>用户名<input id="rds-user" value="${esc(r.ssh_user || 'root')}"></label>
+    <label>密码<input id="rds-pass" type="password" value="${esc(r.ssh_pass || '')}"></label>
+    <div class="actions" style="align-self:end"><button class="btn primary" onclick="saveRelayDeploy('${esc(id)}')">保存设置</button>
+      <button class="btn" onclick="$('relay-deploy-edit').innerHTML=''">收起</button></div>
+  </div>`;
+}
+
+async function saveRelayDeploy(id) {
+  try {
+    await api("POST", "/api/relays/" + encodeURIComponent(id) + "/deploy-config", {
+      ssh_host: $("rds-host").value.trim(), ssh_port: +$("rds-port").value,
+      ssh_user: $("rds-user").value.trim(), ssh_pass: $("rds-pass").value,
+    });
+    $("relay-deploy-edit").innerHTML = "";
+    await loadAll();
+  } catch (e) { alert("保存失败：" + e.message); }
+}
+
+async function deployRelays(all) {
+  const msg = $("relay-deploy-msg");
+  const ids = all ? [] : Array.from(document.querySelectorAll(".rd-sel:checked")).map((x) => x.value);
+  if (!all && !ids.length) { msg.textContent = "请先勾选目标"; msg.style.color = "var(--warn)"; return; }
+  msg.style.color = ""; msg.textContent = "下发中，请勿关闭页面…";
+  try {
+    const res = await api("POST", "/api/deploy/relays", { ids, all });
+    const ok = res.filter((x) => x.status === "ok").length;
+    const bad = res.filter((x) => x.status !== "ok");
+    msg.textContent = "完成：成功 " + ok + "/" + res.length + (bad.length ? "；失败：" + bad.map((x) => (x.name || x.id) + " " + x.message).join(" | ") : "");
+    msg.style.color = bad.length ? "var(--bad)" : "var(--ok)";
+    await loadAll();
+  } catch (e) { msg.textContent = "下发失败：" + e.message; msg.style.color = "var(--bad)"; }
+}
+
+function renderClientDeploy() {
+  const box = $("client-deploy-rows");
+  if (!box) return;
+  box.innerHTML = clients.map((c) => `<tr>
+    <td><input type="checkbox" class="cd-sel" value="${esc(c.id)}"></td>
+    <td>${esc(c.name || c.id)}<div class="muted">${esc(c.id)}</div></td>
+    <td>${esc(c.agent_version) || "—"}</td>
+    <td>${deployBadge(c.deployed_version)}</td>
+    <td>${fmtTime(c.last_deploy)}</td>
+    <td>${c.deploy_error ? '<span class="pill bad" title="' + esc(c.deploy_error) + '">失败</span>' : '<span class="pill ok">正常</span>'}</td>
+    <td><button class="btn sm" onclick="clientDeployForm('${esc(c.id)}')">下发设置</button></td>
+  </tr>`).join("") || '<tr><td colspan="7" class="muted">暂无客户端</td></tr>';
+}
+
+function clientDeployForm(id) {
+  const c = clients.find((x) => x.id === id);
+  if (!c) return;
+  $("client-deploy-edit").innerHTML = `
+  <div class="form" style="grid-template-columns:repeat(3,1fr);margin-top:10px">
+    <label>路由器管理 IP<input id="cds-host" value="${esc(c.manage_host || '')}" placeholder="192.168.31.1"></label>
+    <label>SSH 端口<input id="cds-port" type="number" value="${esc(c.ssh_port || 22)}"></label>
+    <label>用户名<input id="cds-user" value="${esc(c.ssh_user || 'root')}"></label>
+    <label>密码<input id="cds-pass" type="password" value="${esc(c.ssh_pass || '<REDACTED_PASSWORD>')}"></label>
+    <label class="wide">SOCKS 代理<input id="cds-proxy" value="${esc(c.proxy || '')}" placeholder="socks5://user:pass@203.0.113.13:22583"></label>
+    <div class="actions full"><button class="btn primary" onclick="saveClientDeploy('${esc(id)}')">保存设置</button>
+      <button class="btn" onclick="$('client-deploy-edit').innerHTML=''">收起</button></div>
+  </div>`;
+}
+
+async function saveClientDeploy(id) {
+  try {
+    await api("POST", "/api/clients/" + encodeURIComponent(id) + "/deploy-config", {
+      manage_host: $("cds-host").value.trim(), ssh_port: +$("cds-port").value,
+      ssh_user: $("cds-user").value.trim(), ssh_pass: $("cds-pass").value,
+      proxy: $("cds-proxy").value.trim(),
+    });
+    $("client-deploy-edit").innerHTML = "";
+    await loadAll();
+  } catch (e) { alert("保存失败：" + e.message); }
+}
+
+async function deployClients(all) {
+  const msg = $("client-deploy-msg");
+  const ids = all ? [] : Array.from(document.querySelectorAll(".cd-sel:checked")).map((x) => x.value);
+  if (!all && !ids.length) { msg.textContent = "请先勾选目标"; msg.style.color = "var(--warn)"; return; }
+  msg.style.color = ""; msg.textContent = "下发中，请勿关闭页面…";
+  try {
+    const res = await api("POST", "/api/deploy/clients", { ids, all });
+    const ok = res.filter((x) => x.status === "ok").length;
+    const bad = res.filter((x) => x.status !== "ok");
+    msg.textContent = "完成：成功 " + ok + "/" + res.length + (bad.length ? "；失败：" + bad.map((x) => (x.name || x.id) + " " + x.message).join(" | ") : "");
+    msg.style.color = bad.length ? "var(--bad)" : "var(--ok)";
+    await loadAll();
+  } catch (e) { msg.textContent = "下发失败：" + e.message; msg.style.color = "var(--bad)"; }
+}
+
+// ---------- 服务器带宽上限快捷设置 ----------
+function renderBandwidthCaps() {
+  const box = $("bw-cap-rows");
+  if (!box) return;
+  box.innerHTML = relays.map((r) => `<div class="bwrow">
+    <div class="bwname"><b>${esc(r.name || r.id)}</b>
+      <div class="muted">${esc(r.host)}:${esc(r.entry_port)} · ${esc(r.datacenter || "机房未填")} · ${esc(r.isp || "运营商未填")} · 同线组 ${esc(r.line_group || "独立")}</div></div>
+    <input id="bwcap-${esc(r.id)}" type="number" min="1" step="1" value="${esc(r.bandwidth_mbps)}">
+    <span class="muted">Mbps</span>
+  </div>`).join("") || '<div class="muted">暂无服务器</div>';
+}
+
+async function applyBandwidthCaps() {
+  const msg = $("bw-cap-msg");
+  msg.textContent = "应用中…";
+  const invalid = relays.find((r) => !(parseFloat($("bwcap-" + r.id).value) > 0));
+  if (invalid) { msg.textContent = "带宽上限必须大于 0（" + esc(invalid.name || invalid.id) + "）"; msg.style.color = "var(--bad)"; return; }
+  try {
+    for (const r of relays) {
+      const cap = parseFloat($("bwcap-" + r.id).value);
+      if (cap === r.bandwidth_mbps) continue;
+      const body = Object.assign({}, r, { bandwidth_mbps: cap });
+      await api("PUT", "/api/relays/" + encodeURIComponent(r.id), body);
+    }
+    await api("POST", "/api/schedule/recompute", {});
+    msg.textContent = "已应用，调度已重算，agent 将在数秒内热更新配额。";
+    msg.style.color = "var(--ok)";
+    await loadAll();
+  } catch (e) {
+    msg.textContent = "应用失败：" + e.message;
+    msg.style.color = "var(--bad)";
+  }
+}
+
+// ---------- 客户端 ----------
+async function clientCreate() {
+  const name = $("client-name").value.trim();
+  if (!name) { alert("请填名称"); return; }
+  try {
+    const c = await api("POST", "/api/clients", { name });
+    $("client-token").innerHTML = `<div class="tokenbox">新建客户端 <b>${esc(c.name)}</b>（${esc(c.id)}）的设备令牌：<br><b>${esc(c.token)}</b><br><span class="muted">可随时在下方客户端列表点「查看令牌」重新查看。</span></div>`;
+    $("client-name").value = "";
+    await loadAll();
+  } catch (e) { alert(e.message); }
+}
+
+// 客户端改名：把名称单元格切成内联输入框，保存走 PUT /api/clients/{id}。
+// 令牌不变，agent 无需重新配对，心跳也不会覆盖新名称。
+function clientRename(id) {
+  const c = clients.find((x) => x.id === id);
+  if (!c) return;
+  const td = $("cname-" + id);
+  if (!td) return;
+  td.innerHTML = `<input id="cname-input" value="${esc(c.name)}" style="width:150px">` +
+    `<button class="btn sm primary" style="margin-left:6px" onclick="clientRenameSave('${esc(id)}')">保存</button>` +
+    `<button class="btn sm" style="margin-left:4px" onclick="renderClients()">取消</button>`;
+  const inp = $("cname-input");
+  inp.focus();
+  inp.select();
+  inp.onkeydown = (e) => {
+    if (e.key === "Enter") clientRenameSave(id);
+    if (e.key === "Escape") renderClients();
+  };
+}
+
+async function clientRenameSave(id) {
+  const input = $("cname-input");
+  if (!input) return;
+  const name = input.value.trim();
+  if (!name) { alert("名称不能为空"); return; }
+  try {
+    await api("PUT", "/api/clients/" + encodeURIComponent(id), { name });
+    await loadAll();
+  } catch (e) { alert(e.message); }
+}
+
+async function clientDel(id) {
+  if (!confirm("删除客户端 " + id + " ？其令牌将失效")) return;
+  try { await api("DELETE", "/api/clients/" + encodeURIComponent(id)); await loadAll(); }
+  catch (e) { alert(e.message); }
+}
+
+// 设备令牌默认打码，点「查看令牌」可随时重新查看（面板 API 对管理员始终返回令牌）。
+let shownTokens = new Set();
+function clientToggleToken(id) {
+  if (shownTokens.has(id)) shownTokens.delete(id); else shownTokens.add(id);
+  renderClients();
+}
+async function clientCopyToken(id) {
+  const c = clients.find((x) => x.id === id);
+  if (!c) return;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(c.token);
+    } else {
+      // 非 HTTPS 环境（面板常以 http://IP:2080 访问）的兜底方案
+      const ta = document.createElement("textarea");
+      ta.value = c.token; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy");
+      ta.remove();
+    }
+    const cell = $("ctoken-" + id);
+    if (cell) {
+      const b = cell.querySelector("button.copy");
+      if (b) { const old = b.textContent; b.textContent = "已复制"; setTimeout(() => b.textContent = old, 1200); }
+    }
+  } catch (e) { alert("复制失败：" + e.message); }
+}
+
+function fmtTime(t) {
+  if (!t || t.startsWith("0001")) return "—";
+  return new Date(t).toLocaleString();
+}
+
+function renderClients() {
+  $("client-rows").innerHTML = clients.map((c) => {
+    const st = (c.statuses || []).map((s) =>
+      `${esc(s.task_id)}: ${esc(s.state)} ${(s.up_bps / 125000).toFixed(1)}↑/${(s.down_bps / 125000).toFixed(1)}↓ Mbps`).join("<br>");
+    const tok = shownTokens.has(c.id)
+      ? `<code style="word-break:break-all">${esc(c.token)}</code>` +
+        ` <button class="btn sm copy" onclick="clientCopyToken('${esc(c.id)}')">复制</button>` +
+        ` <button class="btn sm" onclick="clientToggleToken('${esc(c.id)}')">隐藏</button>`
+      : `<span class="muted">••••••••</span> <button class="btn sm" onclick="clientToggleToken('${esc(c.id)}')">查看令牌</button>`;
+    return `<tr>
+      <td>${esc(c.id)}</td><td id="cname-${esc(c.id)}">${esc(c.name)}</td>
+      <td id="ctoken-${esc(c.id)}">${tok}</td>
+      <td>${c.online ? '<span class="pill ok">在线</span>' : '<span class="pill bad">离线</span>'}</td>
+      <td>${fmtTime(c.last_seen)}</td><td>${esc(c.agent_version) || "—"}</td><td>${esc(c.wan_ip) || "—"}</td>
+      <td>${st || '<span class="muted">无</span>'}</td>
+      <td><button class="btn sm" onclick="clientRename('${esc(c.id)}')">改名</button>
+          <button class="btn sm danger" onclick="clientDel('${esc(c.id)}')">删除</button></td>
+    </tr>`;
+  }).join("");
+  renderClientDeploy();
+}
+
+// ---------- 任务 ----------
+function taskForm(t) {
+  const v = t || { id: "", name: "", pairing_code: "", client_a: "", port_a: 6666,
+    client_b: "", port_b: 6666, relay_ids: [], rate_mbps: 0,
+    tunnel: { slice_size: 1200, fec_ratio: 0.2, reorder_ms: 500, scheduler: "weighted" },
+    enabled: true };
+  const relaysChecks = relays.map((r) => `<label>
+    <input type="checkbox" class="tf-relay" value="${esc(r.id)}"
+      ${v.relay_ids && v.relay_ids.includes(r.id) ? "checked" : ""}>${esc(r.name || r.id)}</label>`).join("");
+  const opts = (sel) => clients.map((c) =>
+    `<option value="${esc(c.id)}" ${sel === c.id ? "selected" : ""}>${esc(c.name)}（${esc(c.id)}）</option>`).join("");
+  $("task-edit").innerHTML = `
+  <div class="form">
+    <label>ID（留空自动生成）<input id="tf-id" value="${esc(v.id)}"></label>
+    <label>名称<input id="tf-name" value="${esc(v.name)}"></label>
+    <label>配对号（两端一致即互通，兼作密钥）<input id="tf-pair" value="${esc(v.pairing_code)}"></label>
+    <label>任务限速 Mbps（0=不限）<input id="tf-rate" type="number" step="0.1" value="${esc(v.rate_mbps)}"></label>
+    <label>A 端客户端<select id="tf-ca">${opts(v.client_a)}</select></label>
+    <label>A 端本机端口<input id="tf-pa" type="number" value="${esc(v.port_a)}"></label>
+    <label>B 端客户端<select id="tf-cb">${opts(v.client_b)}</select></label>
+    <label>B 端本机端口<input id="tf-pb" type="number" value="${esc(v.port_b)}"></label>
+    <label>切片大小<input id="tf-slice" type="number" value="${esc(v.tunnel.slice_size)}"></label>
+    <label>FEC 比例<input id="tf-fec" type="number" step="0.05" value="${esc(v.tunnel.fec_ratio)}"></label>
+    <label>重组窗口 ms<input id="tf-reorder" type="number" value="${esc(v.tunnel.reorder_ms)}"></label>
+    <label>调度
+      <select id="tf-sched">
+        <option value="weighted" ${v.tunnel.scheduler === "weighted" ? "selected" : ""}>weighted 加权</option>
+        <option value="minrtt" ${v.tunnel.scheduler === "minrtt" ? "selected" : ""}>minrtt 时延感知</option>
+      </select></label>
+    <label>启用
+      <select id="tf-enabled"><option value="true" ${v.enabled ? "selected" : ""}>启用</option>
+      <option value="false" ${!v.enabled ? "selected" : ""}>停用</option></select></label>
+    <div class="full"><div class="muted" style="margin:4px 0">选用中转（可多选）：</div>
+      <div class="checks">${relaysChecks}</div></div>
+    <div class="actions full">
+      <button class="btn primary" onclick="taskSave()">保存</button>
+      <button class="btn" onclick="$('task-edit').innerHTML=''">取消</button>
+    </div>
+  </div>`;
+}
+
+async function taskSave() {
+  const relay_ids = Array.from(document.querySelectorAll(".tf-relay:checked")).map((x) => x.value);
+  const body = {
+    id: $("tf-id").value.trim(), name: $("tf-name").value.trim(),
+    pairing_code: $("tf-pair").value.trim(), rate_mbps: +$("tf-rate").value,
+    client_a: $("tf-ca").value, port_a: +$("tf-pa").value,
+    client_b: $("tf-cb").value, port_b: +$("tf-pb").value,
+    relay_ids,
+    tunnel: { slice_size: +$("tf-slice").value, fec_ratio: +$("tf-fec").value,
+      reorder_ms: +$("tf-reorder").value, scheduler: $("tf-sched").value },
+    enabled: $("tf-enabled").value === "true",
+  };
+  try {
+    if (body.id) await api("PUT", "/api/tasks/" + encodeURIComponent(body.id), body);
+    else await api("POST", "/api/tasks", body);
+    $("task-edit").innerHTML = "";
+    await loadAll();
+  } catch (e) { alert("保存失败：" + e.message); }
+}
+
+async function taskDel(id) {
+  if (!confirm("删除任务 " + id + " ？")) return;
+  try { await api("DELETE", "/api/tasks/" + encodeURIComponent(id)); await loadAll(); }
+  catch (e) { alert(e.message); }
+}
+
+function cname(id) {
+  const c = clients.find((x) => x.id === id);
+  return c ? c.name : id;
+}
+
+function renderTasks() {
+  $("task-rows").innerHTML = tasks.map((t) => `<tr>
+    <td>${esc(t.id)}</td><td>${esc(t.name)}</td><td>${esc(t.pairing_code)}</td>
+    <td>${esc(cname(t.client_a))}:${esc(t.port_a)}</td>
+    <td>${esc(cname(t.client_b))}:${esc(t.port_b)}</td>
+    <td>${(t.relay_ids || []).length} 条</td>
+    <td>${t.rate_mbps > 0 ? esc(t.rate_mbps) : "不限"}</td>
+    <td>${t.enabled ? '<span class="pill ok">启用</span>' : '<span class="pill warn">停用</span>'}</td>
+    <td><button class="btn sm" onclick='taskForm(${JSON.stringify(t).replace(/'/g, "&#39;")})'>编辑</button>
+        <button class="btn sm danger" onclick="taskDel('${esc(t.id)}')">删除</button></td>
+  </tr>`).join("");
+}
+
+// ---------- 调度 ----------
+async function recompute() {
+  try { await api("POST", "/api/schedule/recompute"); await loadAll(); }
+  catch (e) { alert(e.message); }
+}
+
+function renderSched() {
+  const rows = [];
+  tasks.forEach((t) => {
+    const a = t.alloc;
+    if (!a || !a.paths || !a.paths.length) return;
+    a.paths.forEach((p, i) => {
+      rows.push(`<tr>
+        ${i === 0 ? `<td rowspan="${a.paths.length}">${esc(t.name || t.id)}<br><span class="muted">${esc(t.id)}</span></td>
+        <td rowspan="${a.paths.length}">${a.task_cap_mbps.toFixed(1)} Mbps</td>` : ""}
+        <td>${esc(p.relay_name || p.relay_id)}</td><td>${esc(p.pool)}</td>
+        <td>${p.pool_budget_mbps.toFixed(1)}</td><td>${p.share_mbps.toFixed(1)}</td>
+        <td>${(p.alloc_mbps ?? 0).toFixed(1)}</td>
+        <td><b>${p.weight}</b></td><td>${(p.rate_limit_bps / 125000).toFixed(1)} Mbps</td>
+      </tr>`);
+    });
+  });
+  $("sched-rows").innerHTML = rows.join("") ||
+    '<tr><td colspan="9" class="muted">暂无启用中的任务</td></tr>';
+}
+
+// ---------- 日志 ----------
+let logTimer = null;
+
+function renderLogTargets() {
+  const src = $("log-source").value;
+  const sel = $("log-target");
+  const prev = sel.value;
+  const opts = [["", "全部"]];
+  if (src !== "client") relays.forEach((r) => opts.push(["relay:" + r.id, `${r.name} (${r.id})`]));
+  if (src !== "relay") clients.forEach((c) => opts.push(["client:" + c.id, `${c.name} (${c.id})`]));
+  sel.innerHTML = opts.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join("");
+  if (opts.some(([v]) => v === prev)) sel.value = prev;
+}
+
+function logQueryString() {
+  const p = new URLSearchParams();
+  const t = $("log-target").value;
+  if (t) {
+    const i = t.indexOf(":");
+    p.set("source", t.slice(0, i)); p.set("id", t.slice(i + 1));
+  } else if ($("log-source").value) {
+    p.set("source", $("log-source").value);
+  }
+  if ($("log-level").value) p.set("level", $("log-level").value);
+  if ($("log-q").value.trim()) p.set("q", $("log-q").value.trim());
+  p.set("limit", $("log-limit").value);
+  return p.toString();
+}
+
+async function loadLogs() {
+  try {
+    const d = await api("GET", "/api/logs?" + logQueryString());
+    const entries = d.entries || [];
+    if (!entries.length) {
+      $("log-lines").textContent = "暂无日志（确认 relay/agent 已升级到 2.2.0 并正常运行）";
+    } else {
+      $("log-lines").innerHTML = entries.map((e) => {
+        const ts = new Date(e.ts).toLocaleString("zh-CN", { hour12: false });
+        const lv = e.level || "info";
+        const who = e.source === "relay" ? "服务器" : "客户端";
+        const n = e.count > 1 ? ` <b>×${e.count}</b>` : "";
+        return `<span class="lv-${esc(lv)}">[${esc(ts)}] [${who} ${esc(e.id)}] [${esc(lv)}] ${esc(e.message)}${n}</span>`;
+      }).join("\n");
+    }
+    $("log-status").textContent = `${entries.length} 条 · 更新于 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
+  } catch (e) {
+    $("log-status").textContent = "加载失败: " + e.message;
+  }
+}
+
+function exportLogs() {
+  const text = $("log-lines").innerText || "";
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "bondtun-logs-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "") + ".txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function stopLogAuto() {
+  if (logTimer) { clearInterval(logTimer); logTimer = null; }
+}
+function toggleLogAuto() {
+  stopLogAuto();
+  if ($("log-auto").checked) logTimer = setInterval(loadLogs, 5000);
+}
+
+// ---------- 加载 ----------
+async function loadAll() {
+  relays = await api("GET", "/api/relays");
+  clients = await api("GET", "/api/clients");
+  tasks = await api("GET", "/api/tasks");
+  releases = (await api("GET", "/api/releases")).releases || [];
+  renderReleases(); renderRelays(); renderClients(); renderTasks(); renderSched(); renderLogTargets();
+}
+
+async function boot() {
+  $("login").style.display = "none";
+  $("app").style.display = "block";
+  try { await loadAll(); }
+  catch (e) {
+    if (String(e.message).includes("未登录") || String(e.message).includes("401")) logout();
+    else alert(e.message);
+  }
+}
+
+if (token) boot();
+</script>
+</body>
+</html>
