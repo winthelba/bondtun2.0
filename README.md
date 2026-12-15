@@ -1,3 +1,5 @@
+![Bondtun 2.0 面板界面](docs/interface.svg)
+
 # Bondtun 2.0 — 多线路带宽聚合系统
 
 [English](README_EN.md) | 中文
