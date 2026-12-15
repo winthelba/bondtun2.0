@@ -1,26 +1,26 @@
-# Bondtun 2.0 — 内网穿透管理面板与运维工具集
+# Bondtun 2.0 — 多线路带宽聚合系统
 
 [English](README_EN.md) | 中文
 
-Bondtun 2.0 是一套围绕 **SSH 反向隧道 + SOCKS5 代理 + 路由器远程管理** 的运维工具集合，配套一个自包含的 Web 管理面板（`panel.html`）。用于集中管理多台 VPS 中转节点、多条 SOCKS5 入口、多台 OpenWrt 路由器与 NAS 设备，并支持通过隧道远程执行诊断、部署与排障脚本。
+Bondtun 2.0 是一套**将多条网络线路合并成一条更高带宽线路**的系统。通过调度算法将流量分散到多条线路上，实现带宽叠加与负载均衡。配套自包含的 Web 管理面板（`panel.html`），用于集中管理多条线路、实时调度、带宽分配与监控。
 
 > 本仓库为**源码与工具脚本**，不含任何真实服务器地址、账号密码或运行数据；配置均为占位示例，请替换为你自己的环境。
+
+## 核心概念
+
+- **同线分组**：同一机房同一线路的多台服务器共享带宽瓶颈，调度时按一个池计算，不重复叠加。
+- **带宽池预算**：按「同线分组内取最大值 × 0.8」作为瓶颈池预算，决定各任务分到的配额。
+- **任务调度**：每个任务按权重分配带宽，低速任务用不完的配额会自动让给同池其它任务。
 
 ## 核心组件
 
 | 组件 | 文件 | 说明 |
 |---|---|---|
-| **管理面板** | `panel.html` | 自包含 Web UI（原生 JS），登录后可管理服务器/客户端/中转节点，支持程序下发与回滚 |
-| **面板内嵌检查** | `hub_inline_check.js` | 面板前端逻辑（登录、令牌、客户端/服务器列表渲染） |
-| **远端应用部署** | `hub_app_remote.py` | 通过 SSH 把服务端程序下发到中转节点并重启服务 |
-| **SOCKS5 隧道执行器** | `socks_ssh.py` / `socks_http.py` / `socks_upload.py` | 在「只能经 SOCKS5 隧道到达」的主机上执行命令、跑 HTTP 请求、上传文件 |
-| **直连 SSH 执行器** | `direct_ssh.py` / `direct_sftp.py` / `ssh_via.py` | 不经代理直连主机执行命令 / SFTP |
-| **路由器 API** | `kwrt_api.py` / `luci_rpc.py` / `luci_login.py` | 经隧道访问路由器 127.0.0.1:80，调 RTunnel 插件 API / LuCI RPC 读取诊断 |
-| **登录辅助** | `kwrt_login.py` / `probe_luci_login.py` / `probe_login2.py` | LuCI / CGI 登录与会话探测 |
-| **NAS 运维** | `nas_*.sh` | NAS 的 DNS / NTP / 代理 / 包校验等批量运维脚本 |
-| **节点探测** | `servera_*.py` / `servera_*.sh` / `probe_*.py` / `probe_*.sh` | 中转节点的端口映射、 socks、HTTPS、登录链路探测 |
-| **CGI 模拟** | `cgi_*.sh` | 模拟/验证 LuCI CGI 通道行为 |
-| **补丁工具** | `patch_hub_action.py` / `patch_hub_lucy.py` | 对面板/路由页面做行为补丁 |
+| **管理面板** | `panel.html` | 自包含 Web UI（原生 JS），登录后可管理线路/任务/调度，支持带宽上限调整与实时日志 |
+| **面板内嵌检查** | `hub_inline_check.js` | 面板前端逻辑（登录、令牌、线路/任务列表渲染） |
+| **线路探测** | `servera_*.py` / `probe_*.py` | 检测各线路的连通性、带宽、延迟 |
+| **调度工具** | `socks_*.py` / `direct_*.py` | 通过不同线路执行测试命令，验证聚合效果 |
+| **运维脚本** | `nas_*.sh` / `cgi_*.sh` | NAS/路由器的批量运维与 CGI 通道测试 |
 
 ## 目录结构
 
@@ -29,37 +29,34 @@ bondtun2.0/
 ├── README.md / README_EN.md
 ├── panel.html                 # Web 管理面板（主入口）
 ├── hub_inline_check.js        # 面板前端逻辑
-├── hub_app_remote.py          # 远端程序下发
-├── socks_*.py                 # SOCKS5 隧道执行器
-├── direct_*.py / ssh_*.py     # 直连 SSH/SFTP 执行器
-├── kwrt_*.py / luci_*.py      # 路由器 API / 登录
+├── servera_*.py / servera_*.sh# 线路节点探测
+├── socks_*.py                 # SOCKS5 隧道测试工具
+├── direct_*.py / ssh_*.py     # 直连测试工具
+├── probe_*.py / probe_*.sh    # 链路探测
 ├── nas_*.sh                   # NAS 运维脚本
-├── servera_*.py / servera_*.sh# 节点探测
-├── probe_*.py / probe_*.sh    # 链路/登录探测
-├── cgi_*.sh                   # CGI 通道模拟
-└── patch_*.py                 # 面板补丁
+├── cgi_*.sh                   # CGI 通道测试
+└── patch_*.py                 # 面板补丁工具
 ```
 
 ## 使用前提
 
-1. 你已有一台（或多台）可 SSH 的 VPS 作为中转节点。
-2. 你有内网设备（OpenWrt 路由器 / NAS / Windows）需要远程管理。
+1. 你有两条或以上的网络线路（不同机房/运营商/出口）。
+2. 各线路有可 SSH 的中转节点。
 3. 本仓库脚本中的地址、端口、账号均为**占位符**，请在使用前替换为你自己的环境，切勿把真实凭据提交到仓库。
 
 ## 快速上手（示意）
 
 ```bash
 # 1. 打开管理面板（用浏览器打开，或挂到你的 Web 服务下）
-#    panel.html 登录后可查看/管理服务器与客户端
+#    panel.html 登录后可查看线路列表、设置带宽上限、查看调度看板
 
-# 2. 经 SOCKS5 隧道在远端主机执行命令
-python socks_ssh.py --proxy socks5://user:pass@host:port --host target "<命令>"
+# 2. 探测各线路连通性
+python servera_probe.py --host line1.example.com
+python servera_probe.py --host line2.example.com
 
-# 3. 直连主机执行命令
-python direct_ssh.py --host target --user root "<命令>"
-
-# 4. 经隧道调路由器 RTunnel API 读诊断
-python kwrt_api.py --proxy socks5://user:pass@host:port
+# 3. 通过不同线路执行测试，验证聚合效果
+python socks_ssh.py --proxy socks5://user:pass@line1:port --host target "iperf3 -c target"
+python socks_ssh.py --proxy socks5://user:pass@line2:port --host target "iperf3 -c target"
 ```
 
 > 各脚本的具体参数以脚本内 `--help` 或源码注释为准。
